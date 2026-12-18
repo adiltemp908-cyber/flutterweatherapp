@@ -1,0 +1,14 @@
+
+
+
+
+
+
+
+PRODUCT_NAME = flutter_responsive_login_ui
+
+
+PRODUCT_BUNDLE_IDENTIFIER = com.example.flutterResponsiveLoginUi
+
+
+PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.
