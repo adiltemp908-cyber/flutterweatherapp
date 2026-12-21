@@ -20,9 +20,6 @@ Future<void> main() async {
     ),
   );
 
-  // Look for a saved sign-in BEFORE the first screen is drawn. A signed-in
-  // user goes straight to the weather screen and never sees the login
-  // screen flash by. This takes only a few milliseconds.
   final session = SessionStorage();
   final signedInEmail = await session.readEmail();
 
