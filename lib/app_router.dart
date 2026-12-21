@@ -11,11 +11,6 @@ abstract final class AppRoutes {
   static const weather = '/weather';
 }
 
-/// Bridges [AuthBloc] state changes into a [ChangeNotifier] for [GoRouter].
-///
-/// Only flips auth status on [AuthSuccess] and [AuthInitial] so [AuthLoading]
-/// and [AuthFailure] keep the user on the current screen (preserving the login
-/// error banner and the logout loading overlay).
 class AuthRouterRefresh extends ChangeNotifier {
   AuthRouterRefresh(AuthBloc authBloc)
     : _isLoggedIn = authBloc.state is AuthSuccess {
