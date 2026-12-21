@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_responsive_login_ui/bloc/auth_bloc.dart';
 import 'package:flutter_responsive_login_ui/bloc/weather_bloc.dart';
-import 'package:flutter_responsive_login_ui/login_screen.dart';
 import 'package:flutter_responsive_login_ui/models/weather_models.dart';
 import 'package:flutter_responsive_login_ui/pallete.dart';
 import 'package:flutter_responsive_login_ui/repositories/weather_repository.dart';
@@ -59,106 +58,95 @@ class _WeatherView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AuthBloc, AuthState>(
-      listener: (context, state) {
-        if (state is AuthInitial) {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const LoginScreen()),
-            (route) => false,
+    return BlocBuilder<WeatherBloc, WeatherState>(
+      builder: (context, state) {
+        final loaded = state is WeatherLoaded ? state : null;
+        final tint = loaded == null
+            ? Pallete.backgroundColor
+            : weatherStyle(
+                loaded.data.current.weatherCode,
+                isDay: loaded.data.current.isDay,
+              ).tint;
+
+        final Widget body;
+        if (state is WeatherLoaded) {
+          body = _Content(
+            key: ValueKey(
+              '${state.data.place.latitude},${state.data.place.longitude}',
+            ),
+            state: state,
+            onRefresh: () => _refresh(context),
+          );
+        } else if (state is WeatherFailure) {
+          body = WeatherErrorView(
+            key: const ValueKey('error'),
+            message: state.message,
+            type: state.type,
+            onRetry: () =>
+                context.read<WeatherBloc>().add(WeatherLocationRequested()),
+            onSearch: () => _openSearch(context),
+          );
+        } else {
+          final message = state is WeatherLoading
+              ? state.message
+              : 'Loading…';
+          body = _LoadingView(
+            key: const ValueKey('loading'),
+            message: message,
           );
         }
-      },
-      child: BlocBuilder<WeatherBloc, WeatherState>(
-        builder: (context, state) {
-          final loaded = state is WeatherLoaded ? state : null;
-          final tint = loaded == null
-              ? Pallete.backgroundColor
-              : weatherStyle(
-                  loaded.data.current.weatherCode,
-                  isDay: loaded.data.current.isDay,
-                ).tint;
 
-          final Widget body;
-          if (state is WeatherLoaded) {
-            body = _Content(
-              key: ValueKey(
-                '${state.data.place.latitude},${state.data.place.longitude}',
-              ),
-              state: state,
-              onRefresh: () => _refresh(context),
-            );
-          } else if (state is WeatherFailure) {
-            body = WeatherErrorView(
-              key: const ValueKey('error'),
-              message: state.message,
-              type: state.type,
-              onRetry: () =>
-                  context.read<WeatherBloc>().add(WeatherLocationRequested()),
-              onSearch: () => _openSearch(context),
-            );
-          } else {
-            final message = state is WeatherLoading
-                ? state.message
-                : 'Loading…';
-            body = _LoadingView(
-              key: const ValueKey('loading'),
-              message: message,
-            );
-          }
-
-          return Scaffold(
-            body: Stack(
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 600),
-                  decoration: BoxDecoration(gradient: Pallete.backdrop(tint)),
-                  child: SafeArea(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: Column(
-                          children: [
-                            _TopBar(
-                              place: loaded?.data.place,
-                              onSearch: () => _openSearch(context),
-                              onLocate: () => context.read<WeatherBloc>().add(
-                                WeatherLocationRequested(),
-                              ),
+        return Scaffold(
+          body: Stack(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 600),
+                decoration: BoxDecoration(gradient: Pallete.backdrop(tint)),
+                child: SafeArea(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Column(
+                        children: [
+                          _TopBar(
+                            place: loaded?.data.place,
+                            onSearch: () => _openSearch(context),
+                            onLocate: () => context.read<WeatherBloc>().add(
+                              WeatherLocationRequested(),
                             ),
-                            Expanded(
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 350),
-                                child: body,
-                              ),
+                          ),
+                          Expanded(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 350),
+                              child: body,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                
-                BlocBuilder<AuthBloc, AuthState>(
-                  builder: (context, authState) {
-                    if (authState is! AuthLoading)
-                      return const SizedBox.shrink();
-                    return const Stack(
-                      children: [
-                        ModalBarrier(
-                          dismissible: false,
-                          color: Color.fromRGBO(0, 0, 0, 0.5),
-                        ),
-                        Center(child: CircularProgressIndicator()),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+              BlocBuilder<AuthBloc, AuthState>(
+                builder: (context, authState) {
+                  if (authState is! AuthLoading) {
+                    return const SizedBox.shrink();
+                  }
+                  return const Stack(
+                    children: [
+                      ModalBarrier(
+                        dismissible: false,
+                        color: Color.fromRGBO(0, 0, 0, 0.5),
+                      ),
+                      Center(child: CircularProgressIndicator()),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

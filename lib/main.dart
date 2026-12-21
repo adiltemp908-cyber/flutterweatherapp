@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_responsive_login_ui/app_bloc_observer.dart';
+import 'package:flutter_responsive_login_ui/app_router.dart';
 import 'package:flutter_responsive_login_ui/bloc/auth_bloc.dart';
-import 'package:flutter_responsive_login_ui/login_screen.dart';
 import 'package:flutter_responsive_login_ui/pallete.dart';
 import 'package:flutter_responsive_login_ui/repositories/session_storage.dart';
 import 'package:flutter_responsive_login_ui/repositories/weather_repository.dart';
-import 'package:flutter_responsive_login_ui/weather_screen.dart';
+import 'package:go_router/go_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,19 +26,44 @@ Future<void> main() async {
   runApp(MyApp(session: session, signedInEmail: signedInEmail));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key, required this.session, this.signedInEmail});
 
   final SessionStorage session;
   final String? signedInEmail;
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late final AuthBloc _authBloc;
+  late final AuthRouterRefresh _authRefresh;
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _authBloc = AuthBloc(widget.session, signedInEmail: widget.signedInEmail);
+    _authRefresh = AuthRouterRefresh(_authBloc);
+    _router = createAppRouter(_authRefresh);
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    _authRefresh.dispose();
+    _authBloc.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return RepositoryProvider(
       create: (context) => WeatherRepository(),
-      child: BlocProvider(
-        create: (context) => AuthBloc(session, signedInEmail: signedInEmail),
-        child: MaterialApp(
+      child: BlocProvider.value(
+        value: _authBloc,
+        child: MaterialApp.router(
           title: 'Flutter Weather',
           debugShowCheckedModeBanner: false,
           theme: ThemeData.dark(useMaterial3: true).copyWith(
@@ -48,9 +73,7 @@ class MyApp extends StatelessWidget {
               surface: Pallete.backgroundColor,
             ),
           ),
-          home: signedInEmail == null
-              ? const LoginScreen()
-              : const WeatherScreen(),
+          routerConfig: _router,
         ),
       ),
     );

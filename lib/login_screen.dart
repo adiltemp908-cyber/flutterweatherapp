@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_responsive_login_ui/bloc/auth_bloc.dart';
-import 'package:flutter_responsive_login_ui/weather_screen.dart';
 import 'package:flutter_responsive_login_ui/pallete.dart';
 import 'package:flutter_responsive_login_ui/widgets/gradient_button.dart';
 import 'package:flutter_responsive_login_ui/widgets/login_field.dart';
@@ -52,16 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: BlocConsumer<AuthBloc, AuthState>(
-          listener: (context, state) {
-            if (state is AuthSuccess) {
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const WeatherScreen()),
-                (route) => false,
-              );
-            }
-          },
+        child: BlocBuilder<AuthBloc, AuthState>(
           builder: (context, state) {
             final isLoading = state is AuthLoading;
             final error = state is AuthFailure ? state.error : null;
