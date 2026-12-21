@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "293675979976",
+    "project_id": "weatherlogin-ef6f4",
+    "storage_bucket": "weatherlogin-ef6f4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:293675979976:android:f1e23868cb00a34d8941fd",
+        "android_client_info": {
+          "package_name": "com.example.flutter_responsive_login_ui"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAnStfJnB2PAYBJpdGFNs17AFNMY-aKSms"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

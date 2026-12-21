@@ -1,10 +1,13 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_responsive_login_ui/app_bloc_observer.dart';
 import 'package:flutter_responsive_login_ui/app_router.dart';
 import 'package:flutter_responsive_login_ui/bloc/auth_bloc.dart';
+import 'package:flutter_responsive_login_ui/firebase_options.dart';
 import 'package:flutter_responsive_login_ui/pallete.dart';
+import 'package:flutter_responsive_login_ui/repositories/auth_repository.dart';
 import 'package:flutter_responsive_login_ui/repositories/session_storage.dart';
 import 'package:flutter_responsive_login_ui/repositories/weather_repository.dart';
 import 'package:go_router/go_router.dart';
@@ -20,15 +23,44 @@ Future<void> main() async {
     ),
   );
 
-  final session = SessionStorage();
-  final signedInEmail = await session.readEmail();
+  final options = DefaultFirebaseOptions.currentPlatform;
+  final isFirebaseConfigured = !options.apiKey.startsWith('YOUR_');
+  if (isFirebaseConfigured) {
+    try {
+      await Firebase.initializeApp(options: options);
+    } catch (e) {
+      debugPrint('Firebase initialization failed: $e');
+    }
+  } else {
+    debugPrint(
+      'Firebase is using placeholder options. Run "flutterfire configure".',
+    );
+  }
 
-  runApp(MyApp(session: session, signedInEmail: signedInEmail));
+  final authRepository = AuthRepository();
+  final session = SessionStorage();
+  final signedInEmail = Firebase.apps.isNotEmpty
+      ? (authRepository.currentUserEmail ?? await session.readEmail())
+      : null;
+
+  runApp(
+    MyApp(
+      authRepository: authRepository,
+      session: session,
+      signedInEmail: signedInEmail,
+    ),
+  );
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, required this.session, this.signedInEmail});
+  const MyApp({
+    super.key,
+    required this.authRepository,
+    required this.session,
+    this.signedInEmail,
+  });
 
+  final AuthRepository authRepository;
   final SessionStorage session;
   final String? signedInEmail;
 
@@ -44,7 +76,11 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
-    _authBloc = AuthBloc(widget.session, signedInEmail: widget.signedInEmail);
+    _authBloc = AuthBloc(
+      widget.authRepository,
+      widget.session,
+      signedInEmail: widget.signedInEmail,
+    );
     _authRefresh = AuthRouterRefresh(_authBloc);
     _router = createAppRouter(_authRefresh);
   }
@@ -59,8 +95,11 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return RepositoryProvider(
-      create: (context) => WeatherRepository(),
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: widget.authRepository),
+        RepositoryProvider(create: (context) => WeatherRepository()),
+      ],
       child: BlocProvider.value(
         value: _authBloc,
         child: MaterialApp.router(

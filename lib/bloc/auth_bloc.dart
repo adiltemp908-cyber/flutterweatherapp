@@ -1,25 +1,27 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_responsive_login_ui/repositories/auth_repository.dart';
 import 'package:flutter_responsive_login_ui/repositories/session_storage.dart';
 
 part 'auth_event.dart';
 part 'auth_state.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  /// [signedInEmail] 
-  AuthBloc(this._session, {String? signedInEmail})
-    : super(
-        signedInEmail == null ? AuthInitial() : AuthSuccess(uid: signedInEmail),
-      ) {
+  AuthBloc(
+    this._authRepository,
+    this._session, {
+    String? signedInEmail,
+  }) : super(
+         signedInEmail == null ? AuthInitial() : AuthSuccess(uid: signedInEmail),
+       ) {
     on<AuthLoginRequested>(_onAuthLoginRequested);
+    on<AuthSignUpRequested>(_onAuthSignUpRequested);
     on<AuthLogoutRequested>(_onAuthLogoutRequested);
+    on<AuthErrorCleared>(_onAuthErrorCleared);
   }
 
+  final AuthRepository _authRepository;
   final SessionStorage _session;
-
-
-  static const _allowedEmail = 'adiltemp@gmail.com';
-  static const _allowedPassword = 'project_pass';
 
   static final _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
@@ -29,26 +31,57 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(AuthLoading());
     try {
-      final email = event.email;
+      final email = event.email.trim().toLowerCase();
       final password = event.password;
 
       if (!_emailRegex.hasMatch(email)) {
         emit(AuthFailure('Enter a valid email address.'));
         return;
       }
-
-      
-      await Future.delayed(const Duration(seconds: 1));
-
-      if (email.toLowerCase() != _allowedEmail ||
-          password != _allowedPassword) {
-        emit(AuthFailure('Incorrect email or password.'));
+      if (password.isEmpty) {
+        emit(AuthFailure('Enter your password.'));
         return;
       }
 
-      
-      await _session.save(email);
-      emit(AuthSuccess(uid: email));
+      final signedInEmail = await _authRepository.signIn(
+        email: email,
+        password: password,
+      );
+      await _session.save(signedInEmail);
+      emit(AuthSuccess(uid: signedInEmail));
+    } on AuthException catch (e) {
+      emit(AuthFailure(e.message));
+    } catch (e) {
+      emit(AuthFailure(e.toString()));
+    }
+  }
+
+  Future<void> _onAuthSignUpRequested(
+    AuthSignUpRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(AuthLoading());
+    try {
+      final email = event.email.trim().toLowerCase();
+      final password = event.password;
+
+      if (!_emailRegex.hasMatch(email)) {
+        emit(AuthFailure('Enter a valid email address.'));
+        return;
+      }
+      if (password.length < 6) {
+        emit(AuthFailure('Password must be at least 6 characters.'));
+        return;
+      }
+
+      final createdEmail = await _authRepository.signUp(
+        email: email,
+        password: password,
+      );
+      await _session.save(createdEmail);
+      emit(AuthSuccess(uid: createdEmail));
+    } on AuthException catch (e) {
+      emit(AuthFailure(e.message));
     } catch (e) {
       emit(AuthFailure(e.toString()));
     }
@@ -60,12 +93,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(AuthLoading());
     try {
-      await Future.delayed(const Duration(seconds: 1));
-      
+      await _authRepository.signOut();
       await _session.clear();
       emit(AuthInitial());
+    } on AuthException catch (e) {
+      emit(AuthFailure(e.message));
     } catch (e) {
       emit(AuthFailure(e.toString()));
+    }
+  }
+
+  void _onAuthErrorCleared(AuthErrorCleared event, Emitter<AuthState> emit) {
+    if (state is AuthFailure) {
+      emit(AuthInitial());
     }
   }
 }

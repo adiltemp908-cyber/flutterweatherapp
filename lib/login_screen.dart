@@ -16,23 +16,53 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   final _passwordFocus = FocusNode();
+  final _confirmPasswordFocus = FocusNode();
+
+  bool _isSignUp = false;
+  String? _localError;
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     _passwordFocus.dispose();
+    _confirmPasswordFocus.dispose();
     super.dispose();
+  }
+
+  void _toggleMode() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isSignUp = !_isSignUp;
+      _localError = null;
+      _confirmPasswordController.clear();
+    });
+    context.read<AuthBloc>().add(AuthErrorCleared());
   }
 
   void _submit() {
     FocusScope.of(context).unfocus();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (_isSignUp) {
+      if (password != _confirmPasswordController.text) {
+        setState(() => _localError = 'Passwords do not match.');
+        return;
+      }
+      setState(() => _localError = null);
+      context.read<AuthBloc>().add(
+        AuthSignUpRequested(email: email, password: password),
+      );
+      return;
+    }
+
+    setState(() => _localError = null);
     context.read<AuthBloc>().add(
-      AuthLoginRequested(
-        email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
-      ),
+      AuthLoginRequested(email: email, password: password),
     );
   }
 
@@ -54,7 +84,8 @@ class _LoginScreenState extends State<LoginScreen> {
         child: BlocBuilder<AuthBloc, AuthState>(
           builder: (context, state) {
             final isLoading = state is AuthLoading;
-            final error = state is AuthFailure ? state.error : null;
+            final error =
+                _localError ?? (state is AuthFailure ? state.error : null);
 
             return Center(
               child: SingleChildScrollView(
@@ -78,18 +109,20 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 28),
-                        const Text(
-                          'Welcome back',
-                          style: TextStyle(
+                        Text(
+                          _isSignUp ? 'Create account' : 'Welcome back',
+                          style: const TextStyle(
                             fontSize: 32,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          'Sign in to continue.',
-                          style: TextStyle(
+                        Text(
+                          _isSignUp
+                              ? 'Sign up to get started.'
+                              : 'Sign in to continue.',
+                          style: const TextStyle(
                             fontSize: 16,
                             color: Pallete.hintColor,
                           ),
@@ -120,17 +153,77 @@ class _LoginScreenState extends State<LoginScreen> {
                           focusNode: _passwordFocus,
                           isPassword: true,
                           enabled: !isLoading,
-                          textInputAction: TextInputAction.done,
-                          autofillHints: const [AutofillHints.password],
-                          onSubmitted: (_) => _submit(),
+                          textInputAction: _isSignUp
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          autofillHints: [
+                            _isSignUp
+                                ? AutofillHints.newPassword
+                                : AutofillHints.password,
+                          ],
+                          onSubmitted: (_) {
+                            if (_isSignUp) {
+                              _confirmPasswordFocus.requestFocus();
+                            } else {
+                              _submit();
+                            }
+                          },
+                        ),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                          child: _isSignUp
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 16),
+                                  child: LoginField(
+                                    hintText: 'Confirm password',
+                                    icon: Icons.lock_outline_rounded,
+                                    controller: _confirmPasswordController,
+                                    focusNode: _confirmPasswordFocus,
+                                    isPassword: true,
+                                    enabled: !isLoading,
+                                    textInputAction: TextInputAction.done,
+                                    autofillHints: const [
+                                      AutofillHints.newPassword,
+                                    ],
+                                    onSubmitted: (_) => _submit(),
+                                  ),
+                                )
+                              : const SizedBox(width: double.infinity),
                         ),
                         const SizedBox(height: 24),
                         GradientButton(
-                          label: 'Sign in',
+                          label: _isSignUp ? 'Sign up' : 'Sign in',
                           isLoading: isLoading,
                           onPressed: _submit,
                         ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 16),
+                        Center(
+                          child: TextButton(
+                            onPressed: isLoading ? null : _toggleMode,
+                            style: TextButton.styleFrom(
+                              foregroundColor: Pallete.hintColor,
+                            ),
+                            child: Text.rich(
+                              TextSpan(
+                                text: _isSignUp
+                                    ? 'Already have an account? '
+                                    : "Don't have an account? ",
+                                children: [
+                                  TextSpan(
+                                    text: _isSignUp ? 'Sign in' : 'Sign up',
+                                    style: const TextStyle(
+                                      color: Pallete.gradient2,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              style: const TextStyle(fontSize: 15),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
                         const Row(
                           children: [
                             Expanded(

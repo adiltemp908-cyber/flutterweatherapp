@@ -10,4 +10,13 @@ final class AuthLoginRequested extends AuthEvent {
   AuthLoginRequested({required this.email, required this.password});
 }
 
+final class AuthSignUpRequested extends AuthEvent {
+  final String email;
+  final String password;
+
+  AuthSignUpRequested({required this.email, required this.password});
+}
+
 final class AuthLogoutRequested extends AuthEvent {}
+
+final class AuthErrorCleared extends AuthEvent {}
