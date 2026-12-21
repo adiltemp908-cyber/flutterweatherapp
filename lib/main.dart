@@ -8,6 +8,7 @@ import 'package:flutter_responsive_login_ui/bloc/auth_bloc.dart';
 import 'package:flutter_responsive_login_ui/firebase_options.dart';
 import 'package:flutter_responsive_login_ui/pallete.dart';
 import 'package:flutter_responsive_login_ui/repositories/auth_repository.dart';
+import 'package:flutter_responsive_login_ui/repositories/login_history_repository.dart';
 import 'package:flutter_responsive_login_ui/repositories/session_storage.dart';
 import 'package:flutter_responsive_login_ui/repositories/weather_repository.dart';
 import 'package:go_router/go_router.dart';
@@ -38,6 +39,8 @@ Future<void> main() async {
   }
 
   final authRepository = AuthRepository();
+  final loginHistoryRepository = LoginHistoryRepository();
+  final weatherRepository = WeatherRepository();
   final session = SessionStorage();
   final signedInEmail = Firebase.apps.isNotEmpty
       ? (authRepository.currentUserEmail ?? await session.readEmail())
@@ -46,6 +49,8 @@ Future<void> main() async {
   runApp(
     MyApp(
       authRepository: authRepository,
+      loginHistoryRepository: loginHistoryRepository,
+      weatherRepository: weatherRepository,
       session: session,
       signedInEmail: signedInEmail,
     ),
@@ -56,11 +61,15 @@ class MyApp extends StatefulWidget {
   const MyApp({
     super.key,
     required this.authRepository,
+    required this.loginHistoryRepository,
+    required this.weatherRepository,
     required this.session,
     this.signedInEmail,
   });
 
   final AuthRepository authRepository;
+  final LoginHistoryRepository loginHistoryRepository;
+  final WeatherRepository weatherRepository;
   final SessionStorage session;
   final String? signedInEmail;
 
@@ -79,8 +88,13 @@ class _MyAppState extends State<MyApp> {
     _authBloc = AuthBloc(
       widget.authRepository,
       widget.session,
+      widget.loginHistoryRepository,
+      widget.weatherRepository,
       signedInEmail: widget.signedInEmail,
     );
+    if (widget.signedInEmail != null) {
+      _authBloc.add(AuthSessionResumed());
+    }
     _authRefresh = AuthRouterRefresh(_authBloc);
     _router = createAppRouter(_authRefresh);
   }
@@ -98,7 +112,8 @@ class _MyAppState extends State<MyApp> {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: widget.authRepository),
-        RepositoryProvider(create: (context) => WeatherRepository()),
+        RepositoryProvider.value(value: widget.loginHistoryRepository),
+        RepositoryProvider.value(value: widget.weatherRepository),
       ],
       child: BlocProvider.value(
         value: _authBloc,

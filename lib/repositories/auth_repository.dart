@@ -10,6 +10,13 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
+class AuthSession {
+  const AuthSession({required this.uid, required this.email});
+
+  final String uid;
+  final String email;
+}
+
 class AuthRepository {
   AuthRepository({FirebaseAuth? firebaseAuth}) : _firebaseAuth = firebaseAuth;
 
@@ -34,7 +41,14 @@ class AuthRepository {
     return _auth.currentUser?.email;
   }
 
-  Future<String> signIn({
+  String? get currentUserId {
+    if (_firebaseAuth == null && Firebase.apps.isEmpty) {
+      return null;
+    }
+    return _auth.currentUser?.uid;
+  }
+
+  Future<AuthSession> signIn({
     required String email,
     required String password,
   }) async {
@@ -43,13 +57,17 @@ class AuthRepository {
         email: email,
         password: password,
       );
-      return credential.user?.email ?? email;
+      final user = credential.user;
+      if (user == null) {
+        throw const AuthException('Authentication failed. Please try again.');
+      }
+      return AuthSession(uid: user.uid, email: user.email ?? email);
     } on FirebaseAuthException catch (e) {
       throw AuthException(_mapFirebaseError(e));
     }
   }
 
-  Future<String> signUp({
+  Future<AuthSession> signUp({
     required String email,
     required String password,
   }) async {
@@ -58,7 +76,11 @@ class AuthRepository {
         email: email,
         password: password,
       );
-      return credential.user?.email ?? email;
+      final user = credential.user;
+      if (user == null) {
+        throw const AuthException('Authentication failed. Please try again.');
+      }
+      return AuthSession(uid: user.uid, email: user.email ?? email);
     } on FirebaseAuthException catch (e) {
       throw AuthException(_mapFirebaseError(e));
     }

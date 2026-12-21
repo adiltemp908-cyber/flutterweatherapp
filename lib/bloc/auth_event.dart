@@ -19,4 +19,6 @@ final class AuthSignUpRequested extends AuthEvent {
 
 final class AuthLogoutRequested extends AuthEvent {}
 
+final class AuthSessionResumed extends AuthEvent {}
+
 final class AuthErrorCleared extends AuthEvent {}
